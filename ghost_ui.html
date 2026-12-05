@@ -1,0 +1,1287 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>intASS — Unified Desktop Assistant</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=block" rel="stylesheet" />
+  <style>
+    .material-symbols-outlined {
+      display: inline-block;
+      width: 1em;
+      height: 1em;
+      line-height: 1 !important;
+      box-sizing: content-box;
+      overflow: hidden;
+      white-space: nowrap;
+      direction: ltr;
+      vertical-align: middle;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: transparent;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      color: #111111;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .font-mono-num {
+      font-family: 'JetBrains Mono', monospace;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .thin-scroll::-webkit-scrollbar { width: 5px; }
+    .thin-scroll::-webkit-scrollbar-track { background: transparent; }
+    .thin-scroll::-webkit-scrollbar-thumb { background: #E4E4E7; border-radius: 9999px; }
+
+    @keyframes wavePulse {
+      0%, 100% { transform: scaleY(0.35); }
+      50% { transform: scaleY(1); }
+    }
+    .wave-bar { transform-origin: center; animation: wavePulse 0.9s ease-in-out infinite; }
+    .wave-bar:nth-child(2) { animation-delay: 0.15s; }
+    .wave-bar:nth-child(3) { animation-delay: 0.30s; }
+    .wave-bar:nth-child(4) { animation-delay: 0.45s; }
+    .wave-bar:nth-child(5) { animation-delay: 0.20s; }
+
+    @keyframes dotBounce {
+      0%, 80%, 100% { transform: translateY(0); opacity: 0.35; }
+      40% { transform: translateY(-3px); opacity: 1; }
+    }
+    .typing-dot { animation: dotBounce 1.1s infinite ease-in-out; }
+    .typing-dot:nth-child(2) { animation-delay: 0.15s; }
+    .typing-dot:nth-child(3) { animation-delay: 0.30s; }
+
+    @keyframes ringExpand {
+      0% { transform: scale(0.92); opacity: 0.75; }
+      70% { transform: scale(1.24); opacity: 0; }
+      100% { transform: scale(1.24); opacity: 0; }
+    }
+    .pulse-ring { animation: ringExpand 2.2s cubic-bezier(0.22, 1, 0.36, 1) infinite; }
+    .pulse-ring-delayed { animation: ringExpand 2.2s cubic-bezier(0.22, 1, 0.36, 1) 1.1s infinite; }
+
+    @keyframes orbWave {
+      0%, 100% { transform: scaleY(0.3); }
+      50% { transform: scaleY(1); }
+    }
+    .orb-bar { transform-origin: center; animation: orbWave 0.85s ease-in-out infinite; }
+    .orb-bar:nth-child(2) { animation-delay: 0.12s; }
+    .orb-bar:nth-child(3) { animation-delay: 0.24s; }
+    .orb-bar:nth-child(4) { animation-delay: 0.36s; }
+    .orb-bar:nth-child(5) { animation-delay: 0.18s; }
+    .orb-bar:nth-child(6) { animation-delay: 0.30s; }
+    .orb-bar:nth-child(7) { animation-delay: 0.08s; }
+
+    .paused-anim .orb-bar,
+    .paused-anim .pulse-ring,
+    .paused-anim .pulse-ring-delayed {
+      animation-play-state: paused;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+    }
+
+    .view-panel {
+      min-height: 0;
+    }
+
+    .view-panel > main {
+      min-height: 0;
+    }
+
+    button, input, select, textarea, .material-symbols-outlined { user-select: none; -webkit-user-select: none; }
+    #title-bar { cursor: default; }
+    #title-bar.dragging { cursor: grabbing; }
+
+    /* Stop state for send button while a response is being generated */
+    #chat-btn-send.stop-active { background: #f35656 !important; border-color: transparent !important; }
+    #chat-btn-send.stop-active:hover { background: #f18585 !important; }
+    #chat-btn-send.stop-active .send-icon { color: #111111 !important; }
+
+  </style>
+</head>
+<body class="w-full h-full bg-transparent overflow-hidden">
+
+  <!-- Unified Windows Python Desktop Utility Window -->
+  <div class="w-full h-full box-border bg-[#FFFFFF] rounded-2xl border border-[#111111]/15 shadow-[0_18px_48px_-12px_rgba(17,17,17,0.22)] flex flex-col overflow-hidden relative">
+
+    <!-- Windows-style Compact Title Bar -->
+    <header class="h-11 px-3.5 bg-[#111111] text-[#FFFFFF] flex items-center justify-between shrink-0" id="title-bar">
+      <div class="flex items-center gap-2.5">
+        <div class="w-6 h-6 rounded-md bg-[#FACC15] text-[#111111] flex items-center justify-center shadow-sm">
+          <span class="material-symbols-outlined text-[16px]" style="font-variation-settings: 'FILL' 1, 'wght' 600;">bolt</span>
+        </div>
+        <div class="flex items-center gap-2">
+          <span class="text-[13.5px] font-semibold tracking-tight text-[#FFFFFF]">intASS</span>
+          <span id="header-status-pill" class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-[#FFFFFF]/10 text-[10px] font-medium text-[#FACC15]">
+            <span class="w-1.5 h-1.5 rounded-full bg-[#FACC15]"></span>
+            <span id="header-status-text">Ready</span>
+          </span>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-1">
+        <button id="btn-new-session" type="button" title="New chat" class="w-7 h-7 rounded-md text-[#A1A1AA] hover:text-[#FFFFFF] hover:bg-[#FFFFFF]/10 flex items-center justify-center transition-colors">
+          <span class="material-symbols-outlined text-[15px]">refresh</span>
+        </button>
+        <button id="btn-minimize" type="button" title="Minimize" class="w-7 h-7 rounded-md text-[#A1A1AA] hover:text-[#FFFFFF] hover:bg-[#FFFFFF]/10 flex items-center justify-center transition-colors">
+          <span class="material-symbols-outlined text-[15px]">remove</span>
+        </button>
+        <button id="btn-close" type="button" title="Close" class="w-7 h-7 rounded-md text-[#A1A1AA] hover:text-[#111111] hover:bg-[#FACC15] flex items-center justify-center transition-colors">
+          <span class="material-symbols-outlined text-[15px]">close</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Compact Top Navigation Menu (5 Views) -->
+    <nav aria-label="intASS Views" class="px-2 py-1.5 bg-[#F7F7F5] border-b border-[#E4E4E7] grid grid-cols-5 gap-1 shrink-0">
+      <button type="button" data-nav="chat" class="nav-btn h-8 rounded-lg bg-[#111111] text-[#FACC15] flex items-center justify-center gap-1 text-[11px] font-semibold transition-colors">
+        <span class="material-symbols-outlined text-[15px]">chat_bubble_outline</span>
+        <span>Chat</span>
+      </button>
+      <button type="button" data-nav="voice" class="nav-btn h-8 rounded-lg text-[#52525B] hover:text-[#111111] hover:bg-[#FFFFFF] flex items-center justify-center gap-1 text-[11px] font-semibold transition-colors">
+        <span class="material-symbols-outlined text-[15px]">graphic_eq</span>
+        <span>Voice</span>
+      </button>
+      <button type="button" data-nav="upload" class="nav-btn h-8 rounded-lg text-[#52525B] hover:text-[#111111] hover:bg-[#FFFFFF] flex items-center justify-center gap-1 text-[11px] font-semibold transition-colors">
+        <span class="material-symbols-outlined text-[15px] -rotate-45">attach_file</span>
+        <span>Upload</span>
+      </button>
+      <button type="button" data-nav="history" class="nav-btn h-8 rounded-lg text-[#52525B] hover:text-[#111111] hover:bg-[#FFFFFF] flex items-center justify-center gap-1 text-[11px] font-semibold transition-colors">
+        <span class="material-symbols-outlined text-[15px]">history</span>
+        <span>History</span>
+      </button>
+      <button type="button" data-nav="settings" class="nav-btn h-8 rounded-lg text-[#52525B] hover:text-[#111111] hover:bg-[#FFFFFF] flex items-center justify-center gap-1 text-[11px] font-semibold transition-colors">
+        <span class="material-symbols-outlined text-[15px]">settings</span>
+        <span>Settings</span>
+      </button>
+    </nav>
+
+    <!-- ========================================================= -->
+    <!-- VIEW 1: CHAT                                              -->
+    <!-- ========================================================= -->
+    <section id="view-chat" class="view-panel flex-1 flex flex-col overflow-hidden bg-[#FFFFFF]">
+      <main id="chat-thread" class="flex-1 overflow-y-auto thin-scroll px-3.5 py-3.5 flex flex-col gap-3">
+        <div class="flex justify-center">
+          <span class="text-[11px] font-medium text-[#71717A] bg-[#F7F7F5] px-2.5 py-0.5 rounded-full border border-[#E4E4E7]/80">
+            Local Session
+          </span>
+        </div>
+        <div class="flex items-start gap-2.5 max-w-[90%]">
+          <div class="w-6 h-6 rounded-md bg-[#111111] text-[#FACC15] flex items-center justify-center shrink-0 mt-0.5">
+            <span class="material-symbols-outlined text-[14px]" style="font-variation-settings: 'FILL' 1;">bolt</span>
+          </div>
+          <div class="bg-[#F7F7F5] border border-[#E4E4E7] text-[#111111] rounded-2xl rounded-tl-sm px-3.5 py-2.5 text-[13px] leading-[1.45]">
+            Ask a question, tap the <span class="font-semibold">mic</span> to speak and send, or tap the <span class="font-semibold">pin</span> to attach a screenshot or file.
+          </div>
+        </div>
+      </main>
+
+      <footer class="px-3 pb-3 pt-2 bg-[#FFFFFF] border-t border-[#E4E4E7] shrink-0 relative">
+        <!-- Pin Popover -->
+        <div id="chat-pin-popover" class="hidden absolute bottom-[66px] left-3 w-56 bg-[#FFFFFF] border border-[#111111]/15 rounded-xl shadow-[0_12px_32px_-8px_rgba(17,17,17,0.22)] p-1.5 z-30">
+          <div class="px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-[#71717A]">Attach to intASS</div>
+          <button id="chat-opt-screenshot" type="button" class="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-left hover:bg-[#FACC15]/25 transition-colors">
+            <span class="w-7 h-7 rounded-md bg-[#111111] text-[#FACC15] flex items-center justify-center shrink-0">
+              <span class="material-symbols-outlined text-[16px]">screenshot_monitor</span>
+            </span>
+            <div class="flex flex-col">
+              <span class="text-[12.5px] font-semibold text-[#111111] leading-tight">Take Screenshot</span>
+              <span class="text-[10.5px] text-[#71717A] leading-tight">Capture screen region</span>
+            </div>
+          </button>
+          <button id="chat-opt-upload" type="button" class="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-left hover:bg-[#FACC15]/25 transition-colors mt-0.5">
+            <span class="w-7 h-7 rounded-md bg-[#F7F7F5] border border-[#E4E4E7] text-[#111111] flex items-center justify-center shrink-0">
+              <span class="material-symbols-outlined text-[16px]">upload_file</span>
+            </span>
+            <div class="flex flex-col">
+              <span class="text-[12.5px] font-semibold text-[#111111] leading-tight">Upload from Device</span>
+              <span class="text-[10.5px] text-[#71717A] leading-tight">Choose a local file</span>
+            </div>
+          </button>
+          <button id="chat-opt-modal" type="button" class="w-full flex items-center justify-between px-2.5 py-1.5 mt-1 border-t border-[#E4E4E7] text-[11px] font-semibold text-[#52525B] hover:text-[#111111]">
+            <span>Open Upload Manager</span>
+            <span class="material-symbols-outlined text-[14px]">open_in_new</span>
+          </button>
+        </div>
+
+        <input id="chat-file-input" type="file" class="hidden" />
+
+        <!-- Attachment Chip -->
+        <div id="chat-attachment-bar" class="hidden mb-2 flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-[#FACC15]/20 border border-[#FACC15] text-[#111111]">
+          <div class="flex items-center gap-2 min-w-0">
+            <span id="chat-att-icon" class="material-symbols-outlined text-[16px] shrink-0">image</span>
+            <span id="chat-att-name" class="text-[12px] font-medium truncate">file</span>
+            <span id="chat-att-meta" class="text-[10.5px] text-[#52525B] shrink-0 tabular-nums"></span>
+          </div>
+          <button id="chat-btn-remove-att" type="button" class="w-5 h-5 rounded-full hover:bg-[#111111]/10 flex items-center justify-center shrink-0">
+            <span class="material-symbols-outlined text-[14px]">close</span>
+          </button>
+        </div>
+
+        <!-- Listening Bar -->
+        <div id="chat-listening-bar" class="hidden h-11 px-2.5 rounded-xl bg-[#111111] text-[#FFFFFF] flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <span class="w-7 h-7 rounded-lg bg-[#FACC15] text-[#111111] flex items-center justify-center shrink-0">
+              <span class="material-symbols-outlined text-[16px]" style="font-variation-settings: 'FILL' 1;">mic</span>
+            </span>
+            <div class="flex items-center gap-0.5 h-4 shrink-0" aria-hidden="true">
+              <span class="wave-bar w-0.5 h-3.5 bg-[#FACC15] rounded-full"></span>
+              <span class="wave-bar w-0.5 h-4 bg-[#FACC15] rounded-full"></span>
+              <span class="wave-bar w-0.5 h-2.5 bg-[#FACC15] rounded-full"></span>
+              <span class="wave-bar w-0.5 h-4 bg-[#FACC15] rounded-full"></span>
+              <span class="wave-bar w-0.5 h-3 bg-[#FACC15] rounded-full"></span>
+            </div>
+            <span id="chat-listening-status" class="text-[12px] font-medium text-[#FFFFFF] truncate">Listening… speak now</span>
+          </div>
+          <div class="flex items-center gap-1 shrink-0">
+            <button id="chat-btn-mic-stop" type="button" class="px-2 py-1 rounded-md bg-[#FACC15] text-[#111111] text-[11px] font-semibold hover:bg-[#FDE047] transition-colors">Done</button>
+            <button id="chat-btn-mic-cancel" type="button" class="w-7 h-7 rounded-md text-[#A1A1AA] hover:text-[#FFFFFF] hover:bg-[#FFFFFF]/10 flex items-center justify-center transition-colors">
+              <span class="material-symbols-outlined text-[16px]">close</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Standard Composer -->
+        <div id="chat-composer-bar" class="flex items-center gap-1.5 bg-[#F7F7F5] border border-[#E4E4E7] focus-within:border-[#111111] focus-within:bg-[#FFFFFF] rounded-xl px-1.5 py-1.5 transition-colors">
+          <button id="chat-btn-pin" type="button" title="Attach screenshot or file" aria-expanded="false" class="w-8 h-8 rounded-lg text-[#52525B] hover:text-[#111111] hover:bg-[#E4E4E7]/60 flex items-center justify-center shrink-0 transition-colors">
+            <span class="material-symbols-outlined text-[18px] -rotate-45">attach_file</span>
+          </button>
+          <input id="chat-input" type="text" placeholder="Ask intASS anything..." autocomplete="off" class="flex-1 min-w-0 bg-transparent border-0 focus:ring-0 p-0 text-[13px] text-[#111111] placeholder:text-[#71717A]" />
+          <button id="chat-btn-mic" type="button" title="Voice input" class="w-8 h-8 rounded-lg text-[#52525B] hover:text-[#111111] hover:bg-[#FACC15]/40 flex items-center justify-center shrink-0 transition-colors">
+            <span class="material-symbols-outlined text-[18px]">mic</span>
+          </button>
+          <button id="chat-btn-send" type="button" title="Send" class="w-8 h-8 rounded-lg bg-[#111111] text-[#FFFFFF] hover:bg-[#FACC15] hover:text-[#111111] flex items-center justify-center shrink-0 transition-colors">
+            <span id="chat-btn-send-icon" class="send-icon material-symbols-outlined text-[17px]" style="font-variation-settings: 'wght' 600;">arrow_upward</span>
+          </button>
+        </div>
+      </footer>
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- VIEW 2: VOICE CALL ACTIVE                                 -->
+    <!-- ========================================================= -->
+    <section id="view-voice" class="view-panel hidden flex-1 flex flex-col overflow-hidden bg-[#FFFFFF]">
+      <main class="flex-1 px-4 py-4 flex flex-col items-center justify-between overflow-hidden">
+        <div class="flex flex-col items-center gap-1">
+          <span id="voice-timer" class="font-mono-num text-[22px] font-semibold tracking-tight text-[#111111]">00:00</span>
+          <span id="voice-state-label" class="text-[12px] font-medium text-[#52525B]">Listening to you…</span>
+        </div>
+
+        <div id="voice-orb-wrap" class="relative w-32 h-32 flex items-center justify-center">
+          <div class="pulse-ring absolute inset-0 rounded-full border-2 border-[#FACC15]"></div>
+          <div class="pulse-ring-delayed absolute inset-0 rounded-full border border-[#FACC15]/70"></div>
+          <div class="w-26 h-26 rounded-full bg-[#FACC15] p-2 flex items-center justify-center shadow-[0_10px_28px_-6px_rgba(250,204,21,0.65)]">
+            <div class="w-22 h-22 rounded-full bg-[#111111] flex items-center justify-center gap-1 px-3.5 py-6">
+              <span class="orb-bar w-1 h-4 bg-[#FACC15] rounded-full"></span>
+              <span class="orb-bar w-1 h-7 bg-[#FACC15] rounded-full"></span>
+              <span class="orb-bar w-1 h-10 bg-[#FACC15] rounded-full"></span>
+              <span class="orb-bar w-1 h-6 bg-[#FACC15] rounded-full"></span>
+              <span class="orb-bar w-1 h-9 bg-[#FACC15] rounded-full"></span>
+              <span class="orb-bar w-1 h-5 bg-[#FACC15] rounded-full"></span>
+              <span class="orb-bar w-1 h-3.5 bg-[#FACC15] rounded-full"></span>
+            </div>
+          </div>
+        </div>
+
+        <div class="w-full bg-[#F7F7F5] border border-[#E4E4E7] rounded-2xl p-3.5 flex flex-col gap-2">
+          <div class="flex items-center justify-between">
+            <span class="text-[10.5px] font-semibold uppercase tracking-wider text-[#71717A]">Live Transcript</span>
+            <span class="text-[10.5px] font-medium text-[#71717A]">Real-time</span>
+          </div>
+          <p class="text-[12.5px] text-[#71717A] leading-[1.45]">Waiting for speech…</p>
+        </div>
+      </main>
+
+      <footer class="px-4 py-3 bg-[#FFFFFF] border-t border-[#E4E4E7] flex items-center justify-between gap-3 shrink-0">
+        <button id="voice-btn-upload" type="button" title="Attach file or screenshot" class="w-10 h-10 rounded-xl bg-[#F7F7F5] border border-[#E4E4E7] text-[#111111] hover:bg-[#FACC15]/30 flex items-center justify-center transition-colors shrink-0">
+          <span class="material-symbols-outlined text-[19px] -rotate-45">attach_file</span>
+        </button>
+        <button id="voice-btn-mute" type="button" class="flex-1 h-10 rounded-xl bg-[#F7F7F5] border border-[#E4E4E7] hover:border-[#111111]/30 text-[#111111] flex items-center justify-center gap-2 text-[13px] font-semibold transition-colors">
+          <span id="voice-mute-icon" class="material-symbols-outlined text-[18px]">mic</span>
+          <span id="voice-mute-label">Mute</span>
+        </button>
+        <button id="voice-btn-end" type="button" class="h-10 px-4 rounded-xl bg-[#DC2626] hover:bg-[#B91C1C] text-[#FFFFFF] flex items-center justify-center gap-1.5 text-[13px] font-semibold transition-colors shrink-0">
+          <span class="material-symbols-outlined text-[18px]" style="font-variation-settings: 'FILL' 1;">call_end</span>
+          <span>End</span>
+        </button>
+      </footer>
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- VIEW 3: FILE UPLOAD MODAL / MANAGER                       -->
+    <!-- ========================================================= -->
+    <section id="view-upload" class="view-panel hidden flex-1 flex flex-col overflow-hidden bg-[#FFFFFF]">
+      <main class="flex-1 p-3.5 flex flex-col gap-3 overflow-y-auto thin-scroll">
+        <div class="grid grid-cols-2 gap-2">
+          <button id="up-btn-screenshot" type="button" class="flex flex-col items-start gap-2 p-2.5 rounded-xl bg-[#F7F7F5] border border-[#E4E4E7] hover:border-[#111111] hover:bg-[#FACC15]/20 transition-colors text-left">
+            <span class="w-8 h-8 rounded-lg bg-[#111111] text-[#FACC15] flex items-center justify-center">
+              <span class="material-symbols-outlined text-[18px]">screenshot_monitor</span>
+            </span>
+            <div>
+              <div class="text-[12.5px] font-semibold text-[#111111] leading-tight">Take Screenshot</div>
+              <div class="text-[10.5px] text-[#71717A] mt-0.5 leading-tight">Capture screen region</div>
+            </div>
+          </button>
+
+          <button id="up-btn-browse" type="button" class="flex flex-col items-start gap-2 p-2.5 rounded-xl bg-[#F7F7F5] border border-[#E4E4E7] hover:border-[#111111] hover:bg-[#FACC15]/20 transition-colors text-left">
+            <span class="w-8 h-8 rounded-lg bg-[#FFFFFF] border border-[#E4E4E7] text-[#111111] flex items-center justify-center">
+              <span class="material-symbols-outlined text-[18px]">upload_file</span>
+            </span>
+            <div>
+              <div class="text-[12.5px] font-semibold text-[#111111] leading-tight">Upload from Device</div>
+              <div class="text-[10.5px] text-[#71717A] mt-0.5 leading-tight">Browse local files</div>
+            </div>
+          </button>
+        </div>
+
+        <div id="up-drop-zone" class="rounded-xl border-2 border-dashed border-[#D4D4D8] hover:border-[#111111] hover:bg-[#FACC15]/10 px-3 py-4 flex flex-col items-center justify-center text-center cursor-pointer transition-colors">
+          <span class="material-symbols-outlined text-[22px] text-[#52525B] mb-1">cloud_upload</span>
+          <p class="text-[12px] font-medium text-[#111111]">Drop files here or <span class="underline decoration-[#FACC15] decoration-2 underline-offset-2 font-semibold">browse</span></p>
+          <p class="text-[10.5px] text-[#71717A] mt-0.5 tabular-nums">PNG, JPG, PDF, PY, TXT · Max 25 MB</p>
+        </div>
+
+        <input id="up-file-input" type="file" multiple class="hidden" />
+
+        <div class="flex flex-col gap-1.5 flex-1">
+          <div class="flex items-center justify-between px-0.5">
+            <span class="text-[10.5px] font-semibold uppercase tracking-wider text-[#71717A]">Queued Files</span>
+            <span id="up-queue-count" class="text-[10.5px] font-medium text-[#52525B] tabular-nums">0 selected</span>
+          </div>
+          <div id="up-file-queue" class="flex flex-col gap-1.5"></div>
+        </div>
+      </main>
+
+      <footer class="px-3.5 py-3 bg-[#F7F7F5] border-t border-[#E4E4E7] flex items-center justify-end gap-2 shrink-0">
+        <button id="up-btn-cancel" type="button" class="h-9 px-3.5 rounded-xl bg-[#FFFFFF] border border-[#E4E4E7] hover:border-[#111111]/30 text-[12.5px] font-semibold text-[#111111] transition-colors">Cancel</button>
+        <button id="up-btn-attach" type="button" class="h-9 px-4 rounded-xl bg-[#111111] hover:bg-[#FACC15] hover:text-[#111111] text-[#FFFFFF] text-[12.5px] font-semibold flex items-center gap-1.5 transition-colors opacity-40 cursor-not-allowed" disabled>
+          <span class="material-symbols-outlined text-[16px]">check</span>
+          <span id="up-btn-attach-label">Attach 0 files</span>
+        </button>
+      </footer>
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- VIEW 4: CHAT HISTORY                                      -->
+    <!-- ========================================================= -->
+    <section id="view-history" class="view-panel hidden flex-1 flex flex-col overflow-hidden bg-[#FFFFFF]">
+      <div class="px-3.5 pt-3 pb-2.5 border-b border-[#E4E4E7] flex flex-col gap-2.5 shrink-0">
+        <div class="flex items-center gap-2 h-9 px-2.5 rounded-xl bg-[#F7F7F5] border border-[#E4E4E7] focus-within:border-[#111111] focus-within:bg-[#FFFFFF] transition-colors">
+          <span class="material-symbols-outlined text-[17px] text-[#71717A] shrink-0">search</span>
+          <input id="hist-search-input" type="text" placeholder="Search past chats..." autocomplete="off" class="flex-1 min-w-0 bg-transparent border-0 focus:ring-0 p-0 text-[12.5px] text-[#111111] placeholder:text-[#71717A]" />
+        </div>
+        <div class="flex items-center gap-1.5">
+          <button type="button" data-filter="all" class="hist-filter px-2.5 py-1 rounded-lg bg-[#111111] text-[#FACC15] text-[11px] font-semibold transition-colors">All</button>
+          <button type="button" data-filter="voice" class="hist-filter px-2.5 py-1 rounded-lg bg-[#F7F7F5] text-[#52525B] hover:text-[#111111] text-[11px] font-semibold transition-colors">Voice</button>
+          <button type="button" data-filter="files" class="hist-filter px-2.5 py-1 rounded-lg bg-[#F7F7F5] text-[#52525B] hover:text-[#111111] text-[11px] font-semibold transition-colors">With Files</button>
+        </div>
+      </div>
+
+      <main id="hist-list" class="flex-1 overflow-y-auto thin-scroll p-3.5 flex flex-col gap-2.5"></main>
+
+      <footer class="px-3.5 py-3 bg-[#FFFFFF] border-t border-[#E4E4E7] flex items-center justify-between gap-2 shrink-0">
+        <span id="hist-total" class="text-[11px] text-[#71717A] tabular-nums">0 saved chats</span>
+        <button id="hist-btn-new" type="button" class="h-9 px-4 rounded-xl bg-[#111111] hover:bg-[#FACC15] hover:text-[#111111] text-[#FFFFFF] text-[12.5px] font-semibold flex items-center gap-1.5 transition-colors">
+          <span class="material-symbols-outlined text-[17px]">add</span>
+          <span>New Chat</span>
+        </button>
+      </footer>
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- VIEW 5: SETTINGS                                          -->
+    <!-- ========================================================= -->
+    <section id="view-settings" class="view-panel hidden flex-1 flex flex-col overflow-hidden bg-[#FFFFFF]">
+      <main class="flex-1 overflow-y-auto thin-scroll p-3.5 flex flex-col gap-4">
+        <div class="flex flex-col gap-2">
+          <div class="px-1 flex items-center justify-between">
+            <span class="text-[10.5px] font-semibold uppercase tracking-wider text-[#71717A]">Voice &amp; Audio</span>
+            <span class="text-[10.5px] font-medium text-[#111111] bg-[#FACC15]/30 px-1.5 py-0.5 rounded">Whisper Local</span>
+          </div>
+          <div class="bg-[#F7F7F5] border border-[#E4E4E7] rounded-2xl p-3 flex flex-col gap-3">
+            <div class="flex flex-col gap-1.5">
+              <label for="set-mic-select" class="text-[12px] font-semibold text-[#111111]">Microphone Input</label>
+              <select id="set-mic-select" class="w-full h-9 rounded-xl bg-[#FFFFFF] border border-[#E4E4E7] focus:border-[#111111] focus:ring-0 text-[12.5px] font-medium text-[#111111] px-2.5">
+                <option value="default">System Default Microphone</option>
+                <option value="external">External Microphone</option>
+              </select>
+            </div>
+            <div class="h-px bg-[#E4E4E7]"></div>
+            <div class="flex items-center justify-between gap-3">
+              <div>
+                <div class="text-[12.5px] font-semibold text-[#111111]">Auto-send after transcribe</div>
+                <div class="text-[11px] text-[#71717A]">Send immediately when voice stops</div>
+              </div>
+              <button type="button" role="switch" aria-checked="true" class="set-toggle w-10 h-6 rounded-full bg-[#111111] p-0.5 transition-colors flex items-center justify-end shrink-0">
+                <span class="w-5 h-5 rounded-full bg-[#FACC15] shadow-sm"></span>
+              </button>
+            </div>
+            <div class="h-px bg-[#E4E4E7]"></div>
+            <div class="flex items-center justify-between gap-3">
+              <div>
+                <div class="text-[12.5px] font-semibold text-[#111111]">Spoken replies in Voice Call</div>
+                <div class="text-[11px] text-[#71717A]">Read answers aloud during calls</div>
+              </div>
+              <button type="button" role="switch" aria-checked="true" class="set-toggle w-10 h-6 rounded-full bg-[#111111] p-0.5 transition-colors flex items-center justify-end shrink-0">
+                <span class="w-5 h-5 rounded-full bg-[#FACC15] shadow-sm"></span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div class="flex flex-col gap-2">
+          <span class="px-1 text-[10.5px] font-semibold uppercase tracking-wider text-[#71717A]">Window &amp; Shortcuts</span>
+          <div class="bg-[#F7F7F5] border border-[#E4E4E7] rounded-2xl p-3 flex flex-col gap-3">
+            <div class="flex items-center justify-between gap-3">
+              <div>
+                <div class="text-[12.5px] font-semibold text-[#111111]">Summon Hotkey</div>
+                <div class="text-[11px] text-[#71717A]">Toggle intASS from anywhere</div>
+              </div>
+              <button id="set-btn-hotkey" type="button" class="font-mono-num text-[11px] font-semibold px-2.5 py-1 rounded-lg bg-[#FFFFFF] border border-[#111111]/20 hover:border-[#111111] hover:bg-[#FACC15]/25 text-[#111111] transition-colors">
+                Alt + Space
+              </button>
+            </div>
+            <div class="h-px bg-[#E4E4E7]"></div>
+            <div class="flex items-center justify-between gap-3">
+              <div>
+                <div class="text-[12.5px] font-semibold text-[#111111]">Always on top</div>
+                <div class="text-[11px] text-[#71717A]">Pin window above other Windows apps</div>
+              </div>
+              <button type="button" role="switch" aria-checked="true" class="set-toggle w-10 h-6 rounded-full bg-[#111111] p-0.5 transition-colors flex items-center justify-end shrink-0">
+                <span class="w-5 h-5 rounded-full bg-[#FACC15] shadow-sm"></span>
+              </button>
+            </div>
+            <div class="h-px bg-[#E4E4E7]"></div>
+            <div class="flex items-center justify-between gap-3">
+              <div>
+                <div class="text-[12.5px] font-semibold text-[#111111]">Launch at Windows startup</div>
+                <div class="text-[11px] text-[#71717A]">Keep ready in system tray</div>
+              </div>
+              <button type="button" role="switch" aria-checked="false" class="set-toggle w-10 h-6 rounded-full bg-[#D4D4D8] p-0.5 transition-colors flex items-center justify-start shrink-0">
+                <span class="w-5 h-5 rounded-full bg-[#FFFFFF] shadow-sm"></span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div class="flex flex-col gap-2">
+          <span class="px-1 text-[10.5px] font-semibold uppercase tracking-wider text-[#71717A]">Local Data</span>
+          <div class="bg-[#F7F7F5] border border-[#E4E4E7] rounded-2xl p-3 flex items-center justify-between gap-3">
+            <div>
+              <div class="text-[12.5px] font-semibold text-[#111111]">Clear chat history</div>
+              <div class="text-[11px] text-[#71717A]">Remove all saved local sessions</div>
+            </div>
+            <button id="set-btn-clear" type="button" class="h-8 px-3 rounded-lg bg-[#FFFFFF] border border-[#DC2626]/40 text-[#DC2626] hover:bg-[#DC2626] hover:text-[#FFFFFF] text-[11.5px] font-semibold transition-colors shrink-0">
+              Clear All
+            </button>
+          </div>
+        </div>
+      </main>
+
+      <footer class="px-3.5 py-2.5 bg-[#FFFFFF] border-t border-[#E4E4E7] flex items-center justify-between shrink-0">
+        <span class="text-[11px] text-[#71717A]">intASS Desktop</span>
+        <button id="set-btn-save" type="button" class="h-8 px-3.5 rounded-lg bg-[#111111] hover:bg-[#FACC15] hover:text-[#111111] text-[#FFFFFF] text-[12px] font-semibold transition-colors">
+          Save Changes
+        </button>
+      </footer>
+    </section>
+
+    <!-- Subtle Status Toast -->
+    <div id="toast" class="hidden absolute top-24 left-1/2 -translate-x-1/2 px-3 py-1.5 rounded-full bg-[#111111] text-[#FACC15] text-[11px] font-medium shadow-lg z-40 whitespace-nowrap">
+      Status
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const toast = document.getElementById('toast');
+      const headerStatusText = document.getElementById('header-status-text');
+      let toastTimer = null;
+
+      function showToast(msg) {
+        toast.textContent = msg;
+        toast.classList.remove('hidden');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => toast.classList.add('hidden'), 1800);
+      }
+
+      function nowTime() {
+        const d = new Date();
+        return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false });
+      }
+
+      function escapeHtml(str) {
+        return str.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      }
+
+      function callWindowApi(name, ...args) {
+        if (!window.pywebview || !window.pywebview.api) return false;
+        const api = window.pywebview.api;
+        const tries = name === 'close' ? ['close_window', 'close', 'exit', 'destroy', 'terminate'] : ['minimize_window', 'minimize', 'collapse'];
+        if (name === 'move') tries.unshift('move_window', 'move', 'reposition', 'drag');
+        for (const key of tries) {
+          if (typeof api[key] === 'function') {
+            try { api[key](...args); return true; } catch (_) {}
+          }
+        }
+        return false;
+      }
+
+      function winMinimize() { if (!callWindowApi('minimize')) showToast('Minimized to system tray'); }
+      function winClose() { if (!callWindowApi('close')) showToast('Hidden — press Alt+Space to reopen'); }
+
+      // Navigation Switching
+      const navBtns = document.querySelectorAll('.nav-btn');
+      const viewPanels = document.querySelectorAll('.view-panel');
+      const statusLabels = {
+        chat: 'Ready',
+        voice: 'Voice Active',
+        upload: 'Attach',
+        history: 'History',
+        settings: 'Settings'
+      };
+
+      function switchView(name) {
+        viewPanels.forEach(p => p.classList.add('hidden'));
+        const target = document.getElementById(`view-${name}`);
+        if (target) target.classList.remove('hidden');
+
+        navBtns.forEach(b => {
+          const isTarget = b.getAttribute('data-nav') === name;
+          b.className = isTarget
+            ? 'nav-btn h-8 rounded-lg bg-[#111111] text-[#FACC15] flex items-center justify-center gap-1 text-[11px] font-semibold transition-colors'
+            : 'nav-btn h-8 rounded-lg text-[#52525B] hover:text-[#111111] hover:bg-[#FFFFFF] flex items-center justify-center gap-1 text-[11px] font-semibold transition-colors';
+        });
+
+        headerStatusText.textContent = statusLabels[name] || 'Ready';
+        if (name === 'voice') startVoiceTimer();
+      }
+
+      navBtns.forEach(btn => {
+        btn.addEventListener('click', () => switchView(btn.getAttribute('data-nav')));
+      });
+
+      document.getElementById('btn-minimize').addEventListener('click', winMinimize);
+      document.getElementById('btn-close').addEventListener('click', winClose);
+
+      // Drag-to-move title bar
+      let isDragging = false, dragX = 0, dragY = 0;
+      let startPos = null;
+      let moveRaf = null;
+      const titleBar = document.getElementById('title-bar');
+      titleBar.addEventListener('mousedown', (e) => {
+        if (e.button !== 0) return;
+        if (e.target.closest('button, input, select, textarea, [data-nav], [data-hist-open], [data-hist-del], [data-up-remove], #chat-pin-popover')) return;
+        isDragging = true;
+        dragX = e.clientX;
+        dragY = e.clientY;
+        startPos = null;
+        if (window.pywebview && window.pywebview.api && typeof window.pywebview.api.get_position === 'function') {
+          window.pywebview.api.get_position().then((pos) => { startPos = pos || [0, 0]; });
+        }
+        titleBar.classList.add('dragging');
+      });
+      function performMove(nx, ny) {
+        if (!callWindowApi('move', nx, ny)) {
+          // backend not available: cannot move from pure HTML
+        }
+      }
+      window.addEventListener('mousemove', (e) => {
+        if (!isDragging) return;
+        if (!startPos) return;
+        const nx = startPos[0] + (e.clientX - dragX);
+        const ny = startPos[1] + (e.clientY - dragY);
+        if (moveRaf) cancelAnimationFrame(moveRaf);
+        moveRaf = requestAnimationFrame(() => { performMove(nx, ny); });
+      });
+      window.addEventListener('mouseup', () => {
+        isDragging = false;
+        if (moveRaf) { cancelAnimationFrame(moveRaf); moveRaf = null; }
+        startPos = null;
+        titleBar.classList.remove('dragging');
+      });
+
+      // Shared History Store (starts empty, populated by real chats)
+      let sessions = [];
+      let nextSessionId = 1;
+
+      // =========================================================
+      // CHAT LOGIC
+      // =========================================================
+      const chatThread = document.getElementById('chat-thread');
+      const chatInput = document.getElementById('chat-input');
+      const chatBtnSend = document.getElementById('chat-btn-send');
+      const chatBtnMic = document.getElementById('chat-btn-mic');
+      const chatBtnMicStop = document.getElementById('chat-btn-mic-stop');
+      const chatBtnMicCancel = document.getElementById('chat-btn-mic-cancel');
+      const chatBtnPin = document.getElementById('chat-btn-pin');
+      const chatPinPopover = document.getElementById('chat-pin-popover');
+      const chatOptScreenshot = document.getElementById('chat-opt-screenshot');
+      const chatOptUpload = document.getElementById('chat-opt-upload');
+      const chatOptModal = document.getElementById('chat-opt-modal');
+      const chatFileInput = document.getElementById('chat-file-input');
+      const chatAttBar = document.getElementById('chat-attachment-bar');
+      const chatAttIcon = document.getElementById('chat-att-icon');
+      const chatAttName = document.getElementById('chat-att-name');
+      const chatAttMeta = document.getElementById('chat-att-meta');
+      const chatBtnRemoveAtt = document.getElementById('chat-btn-remove-att');
+      const chatComposerBar = document.getElementById('chat-composer-bar');
+      const chatListeningBar = document.getElementById('chat-listening-bar');
+      const chatListeningStatus = document.getElementById('chat-listening-status');
+
+      let currentChatAtt = null;
+      let recognition = null;
+      let liveTranscript = '';
+      let qidSeq = 1;
+      const pendingAnswers = {};
+      let activeQid = null;
+      const canceledQids = new Set();
+
+      function setSending(active, qid) {
+        if (active) {
+          activeQid = qid;
+          chatBtnSend.classList.add('stop-active');
+          chatBtnSend.title = 'Cancel';
+          const icon = document.getElementById('chat-btn-send-icon');
+          if (icon) icon.textContent = 'stop';
+        } else {
+          if (activeQid !== null && activeQid !== qid) return;
+          activeQid = null;
+          chatBtnSend.classList.remove('stop-active');
+          chatBtnSend.title = 'Send';
+          const icon = document.getElementById('chat-btn-send-icon');
+          if (icon) icon.textContent = 'arrow_upward';
+        }
+      }
+
+
+      function setChatAttachment(att) {
+        currentChatAtt = att;
+        chatAttIcon.textContent = att.icon;
+        chatAttName.textContent = att.name;
+        chatAttMeta.textContent = att.meta;
+        chatAttBar.classList.remove('hidden');
+      }
+
+      function clearChatAttachment() {
+        currentChatAtt = null;
+        chatAttBar.classList.add('hidden');
+        chatFileInput.value = '';
+      }
+
+      function closeChatPopover() {
+        chatPinPopover.classList.add('hidden');
+        chatBtnPin.setAttribute('aria-expanded', 'false');
+        chatBtnPin.classList.remove('bg-[#FACC15]', 'text-[#111111]');
+      }
+
+      function sendChatMessage(overrideText, viaVoice) {
+        const text = (overrideText !== undefined ? overrideText : chatInput.value).trim();
+        if (!text && !currentChatAtt) return;
+
+        const sentAtt = currentChatAtt;
+        const wrapper = document.createElement('div');
+        wrapper.className = 'flex flex-col items-end gap-1 self-end max-w-[85%]';
+        const attHtml = sentAtt
+          ? `<div class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#FACC15] text-[#111111] text-[11px] font-semibold mb-1"><span class="material-symbols-outlined text-[14px]">${sentAtt.icon}</span><span class="truncate max-w-[190px]">${escapeHtml(sentAtt.name)}</span></div>`
+          : '';
+        const voiceBadge = viaVoice
+          ? `<span class="inline-flex items-center text-[#111111] bg-[#FACC15] px-1.5 rounded text-[9.5px] font-semibold mr-1">MIC</span>`
+          : '';
+        wrapper.innerHTML = `${attHtml}${text ? `<div class="bg-[#111111] text-[#FFFFFF] rounded-2xl rounded-tr-sm px-3.5 py-2.5 text-[13px] leading-[1.45]">${escapeHtml(text)}</div>` : ''}<span class="text-[10px] text-[#71717A] tabular-nums pr-1 flex items-center">${voiceBadge}You · ${nowTime()}</span>`;
+        chatThread.appendChild(wrapper);
+        chatThread.scrollTop = chatThread.scrollHeight;
+
+        chatHistory.push({ role: 'user', content: text || (sentAtt ? sentAtt.name : '') });
+        if (window.pywebview && window.pywebview.api) {
+          const qid = qidSeq++;
+          const holder = document.createElement('div');
+          holder.className = 'flex items-start gap-2.5 max-w-[90%]';
+          holder.id = 'ans-' + qid;
+          holder.innerHTML = '<div class="w-6 h-6 rounded-md bg-[#111111] text-[#FACC15] flex items-center justify-center shrink-0 mt-0.5"><span class="material-symbols-outlined text-[14px]" style="font-variation-settings: \'FILL\' 1;">bolt</span></div><div id="bubble-' + qid + '" class="bg-[#F7F7F5] border border-[#E4E4E7] text-[#111111] rounded-2xl rounded-tl-sm px-3.5 py-2.5 text-[13px] leading-[1.45] thinking">Thinking…</div>';
+          chatThread.appendChild(holder);
+          chatThread.scrollTop = chatThread.scrollHeight;
+          pendingAnswers[qid] = 'bubble-' + qid;
+          setSending(true, qid);
+          pywebview.api.ask(qid, text || (sentAtt ? sentAtt.name : ''), JSON.stringify(chatHistory.slice(0, -1)));
+        }
+
+        sessions.unshift({
+          id: nextSessionId++,
+          title: text || (sentAtt ? sentAtt.name : 'New Chat'),
+          preview: sentAtt ? `Attached: ${sentAtt.name}` : 'Sent from intASS',
+          time: nowTime(),
+          kind: sentAtt ? 'files' : (viaVoice ? 'voice' : 'text'),
+          icon: sentAtt ? 'attach_file' : (viaVoice ? 'mic' : 'chat_bubble_outline')
+        });
+        renderHistory();
+
+        if (overrideText === undefined) chatInput.value = '';
+        clearChatAttachment();
+        closeChatPopover();
+      }
+
+      chatBtnSend.addEventListener('click', () => {
+        if (activeQid) {
+          canceledQids.add(activeQid);
+          setSending(false);
+          showToast('Stopped');
+          return;
+        }
+        sendChatMessage();
+      });
+      chatInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' && !e.shiftKey) {
+          e.preventDefault();
+          sendChatMessage();
+        }
+      });
+
+      // =========================================================
+      // PYTHON BACKEND CALLBACKS (pywebview js_api)
+      // =========================================================
+      window.receiveAnswerPartial = function (qid, piece) {
+        if (canceledQids.has(qid)) return;
+        const el = document.getElementById('bubble-' + qid);
+        if (el) {
+          el.classList.remove('thinking');
+          el.dataset.streaming = '1';
+          el.textContent = (el.textContent === 'Thinking…' ? '' : el.textContent) + piece;
+          chatThread.scrollTop = chatThread.scrollHeight;
+        }
+      };
+
+      window.receiveAnswer = function (qid, text) {
+        canceledQids.delete(qid);
+        const el = document.getElementById('bubble-' + qid);
+        if (el) {
+          el.classList.remove('thinking');
+          el.textContent = text;
+          chatHistory.push({ role: 'assistant', content: text });
+          chatThread.scrollTop = chatThread.scrollHeight;
+        }
+        setSending(false, qid);
+      };
+
+      window.receiveTranscript = function (text, isFinal) {
+        if (isFinal && text) {
+          chatListeningStatus.textContent = text;
+          chatInput.value = text;
+        } else {
+          chatListeningStatus.textContent = 'Listening…';
+        }
+      };
+
+      window.receiveMicState = function (state) {
+        if (state === 'listening') {
+          chatListeningStatus.textContent = 'Listening… speak now';
+        } else if (state === 'idle') {
+          chatListeningBar.classList.add('hidden');
+          chatComposerBar.classList.remove('hidden');
+        } else if (state === 'empty') {
+          chatListeningBar.classList.add('hidden');
+          chatComposerBar.classList.remove('hidden');
+          showToast('No speech detected');
+        }
+      };
+
+      window.receiveMicError = function (msg) {
+        showToast('Mic error: ' + msg);
+        chatListeningBar.classList.add('hidden');
+        chatComposerBar.classList.remove('hidden');
+      };
+
+      chatBtnPin.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const isHidden = chatPinPopover.classList.contains('hidden');
+        if (isHidden) {
+          chatPinPopover.classList.remove('hidden');
+          chatBtnPin.setAttribute('aria-expanded', 'true');
+          chatBtnPin.classList.add('bg-[#FACC15]', 'text-[#111111]');
+        } else {
+          closeChatPopover();
+        }
+      });
+
+      document.addEventListener('click', (e) => {
+        if (!chatPinPopover.contains(e.target) && !chatBtnPin.contains(e.target)) {
+          closeChatPopover();
+        }
+      });
+
+      // Read text from a screen region (outside the app) into the composer.
+      window.receiveScreenText = function (text, err) {
+        if (err) {
+          showToast(err);
+          chatInput.focus();
+          return;
+        }
+        text = (text || '').trim();
+        if (!text) {
+          showToast('No text found in that area');
+          chatInput.focus();
+          return;
+        }
+        // Put the question into the composer; user presses Enter to send.
+        chatInput.value = text;
+        switchView('chat');
+        chatInput.focus();
+        showToast('Question read — press Enter to send');
+      };
+
+      function readScreenRegion() {
+        if (window.pywebview && window.pywebview.api && pywebview.api.select_screen_region) {
+          showToast('Select the question area…');
+          pywebview.api.select_screen_region();
+          return;
+        }
+        showToast('Screen reading requires the desktop app');
+      }
+
+      chatOptScreenshot.addEventListener('click', () => {
+        closeChatPopover();
+        readScreenRegion();
+      });
+
+      chatOptUpload.addEventListener('click', () => {
+        closeChatPopover();
+        chatFileInput.click();
+      });
+
+      chatOptModal.addEventListener('click', () => {
+        closeChatPopover();
+        switchView('upload');
+      });
+
+      chatFileInput.addEventListener('change', (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        const kb = Math.max(1, Math.round(file.size / 1024));
+        setChatAttachment({ type: 'file', icon: 'description', name: file.name, meta: `${kb} KB` });
+        chatInput.focus();
+      });
+
+      chatBtnRemoveAtt.addEventListener('click', clearChatAttachment);
+
+      function isAutoSendEnabled() {
+        const autoSendToggle = document.querySelector('#view-settings .set-toggle');
+        return autoSendToggle ? autoSendToggle.getAttribute('aria-checked') === 'true' : true;
+      }
+
+      chatBtnMic.addEventListener('click', () => {
+        closeChatPopover();
+        chatComposerBar.classList.add('hidden');
+        chatListeningBar.classList.remove('hidden');
+        chatListeningStatus.textContent = 'Listening… speak now';
+        liveTranscript = '';
+
+        if (window.pywebview && window.pywebview.api) {
+          pywebview.api.start_mic();
+          return;
+        }
+
+        const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+        if (!SpeechRecognition) {
+          chatListeningStatus.textContent = 'Listening… (browser speech API unavailable)';
+          showToast('Speech recognition requires Chrome/Edge');
+          return;
+        }
+
+        try {
+          recognition = new SpeechRecognition();
+          recognition.lang = 'en-US';
+          recognition.continuous = false;
+          recognition.interimResults = true;
+
+          recognition.onresult = (e) => {
+            liveTranscript = Array.from(e.results).map(r => r[0].transcript).join('');
+            if (liveTranscript) {
+              chatListeningStatus.textContent = liveTranscript;
+            }
+          };
+
+          recognition.onerror = (e) => {
+            if (e.error === 'not-allowed' || e.error === 'service-not-allowed') {
+              showToast('Microphone permission blocked in preview');
+            } else if (e.error === 'no-speech') {
+              showToast('No speech detected');
+            }
+            stopChatListening(false);
+          };
+
+          recognition.onend = () => {
+            if (!chatListeningBar.classList.contains('hidden')) {
+              stopChatListening(true);
+            }
+          };
+
+          recognition.start();
+        } catch (_) {
+          recognition = null;
+          showToast('Could not start microphone');
+          stopChatListening(false);
+        }
+      });
+
+      function stopChatListening(shouldTranscribe) {
+        if (recognition) {
+          const rec = recognition;
+          recognition = null;
+          try { rec.stop(); } catch (_) {}
+        }
+
+        const text = liveTranscript.trim();
+        if (shouldTranscribe && text) {
+          chatListeningStatus.textContent = 'Transcribing…';
+          setTimeout(() => {
+            chatListeningBar.classList.add('hidden');
+            chatComposerBar.classList.remove('hidden');
+            chatInput.value = text;
+            chatInput.focus();
+            showToast('Transcribed');
+            if (isAutoSendEnabled()) {
+              setTimeout(() => sendChatMessage(undefined, true), 350);
+            }
+          }, 250);
+          return;
+        }
+
+        chatListeningBar.classList.add('hidden');
+        chatComposerBar.classList.remove('hidden');
+      }
+
+      chatBtnMicStop.addEventListener('click', () => stopChatListening(true));
+      chatBtnMicCancel.addEventListener('click', () => stopChatListening(false));
+
+      function resetChat() {
+        chatThread.innerHTML = `
+          <div class="flex justify-center">
+            <span class="text-[11px] font-medium text-[#71717A] bg-[#F7F7F5] px-2.5 py-0.5 rounded-full border border-[#E4E4E7]/80">Local Session</span>
+          </div>
+          <div class="flex items-start gap-2.5 max-w-[90%]">
+            <div class="w-6 h-6 rounded-md bg-[#111111] text-[#FACC15] flex items-center justify-center shrink-0 mt-0.5">
+              <span class="material-symbols-outlined text-[14px]" style="font-variation-settings: 'FILL' 1;">bolt</span>
+            </div>
+            <div class="bg-[#F7F7F5] border border-[#E4E4E7] text-[#111111] rounded-2xl rounded-tl-sm px-3.5 py-2.5 text-[13px] leading-[1.45]">
+              Ask a question, tap the <span class="font-semibold">mic</span> to speak and send, or tap the <span class="font-semibold">pin</span> to attach a screenshot or file.
+            </div>
+          </div>
+        `;
+        clearChatAttachment();
+        switchView('chat');
+        showToast('Started fresh chat');
+      }
+
+      document.getElementById('btn-new-session').addEventListener('click', resetChat);
+
+      // =========================================================
+      // VOICE CALL LOGIC
+      // =========================================================
+      const voiceTimerEl = document.getElementById('voice-timer');
+      const voiceStateLabel = document.getElementById('voice-state-label');
+      const voiceOrbWrap = document.getElementById('voice-orb-wrap');
+      const voiceBtnMute = document.getElementById('voice-btn-mute');
+      const voiceMuteIcon = document.getElementById('voice-mute-icon');
+      const voiceMuteLabel = document.getElementById('voice-mute-label');
+      const voiceBtnEnd = document.getElementById('voice-btn-end');
+
+      let voiceSeconds = 0;
+      let voiceInterval = null;
+      let voiceMuted = false;
+      let voiceEnded = false;
+
+      function formatTime(sec) {
+        return `${String(Math.floor(sec / 60)).padStart(2, '0')}:${String(sec % 60).padStart(2, '0')}`;
+      }
+
+      function startVoiceTimer() {
+        if (voiceInterval) return;
+        voiceInterval = setInterval(() => {
+          if (!voiceEnded && !document.getElementById('view-voice').classList.contains('hidden')) {
+            voiceSeconds++;
+            voiceTimerEl.textContent = formatTime(voiceSeconds);
+          }
+        }, 1000);
+      }
+
+      document.getElementById('voice-btn-upload').addEventListener('click', () => switchView('upload'));
+
+      voiceBtnMute.addEventListener('click', () => {
+        if (voiceEnded) return;
+        voiceMuted = !voiceMuted;
+        if (voiceMuted) {
+          voiceMuteIcon.textContent = 'mic_off';
+          voiceMuteLabel.textContent = 'Unmute';
+          voiceBtnMute.classList.add('bg-[#111111]', 'text-[#FACC15]');
+          voiceBtnMute.classList.remove('bg-[#F7F7F5]', 'text-[#111111]');
+          voiceStateLabel.textContent = 'Microphone muted';
+          voiceOrbWrap.classList.add('paused-anim');
+        } else {
+          voiceMuteIcon.textContent = 'mic';
+          voiceMuteLabel.textContent = 'Mute';
+          voiceBtnMute.classList.remove('bg-[#111111]', 'text-[#FACC15]');
+          voiceBtnMute.classList.add('bg-[#F7F7F5]', 'text-[#111111]');
+          voiceStateLabel.textContent = 'Listening to you…';
+          voiceOrbWrap.classList.remove('paused-anim');
+        }
+      });
+
+      voiceBtnEnd.addEventListener('click', () => {
+        voiceEnded = !voiceEnded;
+        if (voiceEnded) {
+          voiceOrbWrap.classList.add('paused-anim');
+          voiceStateLabel.textContent = 'Call ended';
+          voiceBtnEnd.innerHTML = `<span class="material-symbols-outlined text-[18px]">call</span><span>Reconnect</span>`;
+          voiceBtnEnd.className = 'h-10 px-4 rounded-xl bg-[#FACC15] hover:bg-[#FDE047] text-[#111111] flex items-center justify-center gap-1.5 text-[13px] font-semibold transition-colors shrink-0';
+          showToast('Voice session ended');
+        } else {
+          voiceOrbWrap.classList.remove('paused-anim');
+          voiceStateLabel.textContent = voiceMuted ? 'Microphone muted' : 'Listening to you…';
+          voiceBtnEnd.innerHTML = `<span class="material-symbols-outlined text-[18px]" style="font-variation-settings: 'FILL' 1;">call_end</span><span>End</span>`;
+          voiceBtnEnd.className = 'h-10 px-4 rounded-xl bg-[#DC2626] hover:bg-[#B91C1C] text-[#FFFFFF] flex items-center justify-center gap-1.5 text-[13px] font-semibold transition-colors shrink-0';
+          showToast('Voice session reconnected');
+        }
+      });
+
+      // =========================================================
+      // UPLOAD VIEW LOGIC
+      // =========================================================
+      const upDropZone = document.getElementById('up-drop-zone');
+      const upFileInput = document.getElementById('up-file-input');
+      const upFileQueue = document.getElementById('up-file-queue');
+      const upQueueCount = document.getElementById('up-queue-count');
+      const upBtnAttach = document.getElementById('up-btn-attach');
+      const upBtnAttachLabel = document.getElementById('up-btn-attach-label');
+
+      let queuedFiles = [];
+      let nextFileId = 1;
+
+      function renderUploadQueue() {
+        const count = queuedFiles.length;
+        upQueueCount.textContent = `${count} selected`;
+        upBtnAttachLabel.textContent = count === 1 ? 'Attach 1 file' : `Attach ${count} files`;
+        upBtnAttach.disabled = count === 0;
+        upBtnAttach.classList.toggle('opacity-40', count === 0);
+        upBtnAttach.classList.toggle('cursor-not-allowed', count === 0);
+
+        if (count === 0) {
+          upFileQueue.innerHTML = `<div class="py-3 text-center text-[11.5px] text-[#71717A] bg-[#F7F7F5] rounded-xl border border-[#E4E4E7]">No files queued yet</div>`;
+          return;
+        }
+
+        upFileQueue.innerHTML = queuedFiles.map(f => `
+          <div class="flex items-center justify-between gap-2 px-2.5 py-2 rounded-xl bg-[#F7F7F5] border border-[#E4E4E7]">
+            <div class="flex items-center gap-2 min-w-0">
+              <span class="w-7 h-7 rounded-lg ${f.isScreenshot ? 'bg-[#FACC15] text-[#111111]' : 'bg-[#FFFFFF] border border-[#E4E4E7] text-[#111111]'} flex items-center justify-center shrink-0">
+                <span class="material-symbols-outlined text-[15px]">${f.icon}</span>
+              </span>
+              <div class="min-w-0">
+                <div class="text-[12px] font-medium text-[#111111] truncate">${escapeHtml(f.name)}</div>
+                <div class="text-[10px] text-[#71717A] tabular-nums">${escapeHtml(f.meta)}</div>
+              </div>
+            </div>
+            <button type="button" data-up-remove="${f.id}" class="w-6 h-6 rounded-md text-[#71717A] hover:text-[#111111] hover:bg-[#E4E4E7]/70 flex items-center justify-center shrink-0">
+              <span class="material-symbols-outlined text-[15px]">close</span>
+            </button>
+          </div>
+        `).join('');
+
+        upFileQueue.querySelectorAll('[data-up-remove]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const id = Number(btn.getAttribute('data-up-remove'));
+            queuedFiles = queuedFiles.filter(i => i.id !== id);
+            renderUploadQueue();
+          });
+        });
+      }
+
+      function addUploadFiles(fileList) {
+        Array.from(fileList).forEach(file => {
+          const kb = Math.max(1, Math.round(file.size / 1024));
+          const ext = (file.name.split('.').pop() || 'FILE').toUpperCase();
+          queuedFiles.unshift({
+            id: nextFileId++,
+            name: file.name,
+            meta: `${kb} KB · ${ext}`,
+            icon: file.type.startsWith('image/') ? 'image' : 'description',
+            isScreenshot: false
+          });
+        });
+        renderUploadQueue();
+      }
+
+      document.getElementById('up-btn-screenshot').addEventListener('click', () => {
+        readScreenRegion();
+      });
+
+      document.getElementById('up-btn-browse').addEventListener('click', () => upFileInput.click());
+      upDropZone.addEventListener('click', () => upFileInput.click());
+
+      upFileInput.addEventListener('change', (e) => {
+        if (e.target.files && e.target.files.length) {
+          addUploadFiles(e.target.files);
+          upFileInput.value = '';
+        }
+      });
+
+      upDropZone.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        upDropZone.classList.add('border-[#111111]', 'bg-[#FACC15]/20');
+      });
+      upDropZone.addEventListener('dragleave', () => {
+        upDropZone.classList.remove('border-[#111111]', 'bg-[#FACC15]/20');
+      });
+      upDropZone.addEventListener('drop', (e) => {
+        e.preventDefault();
+        upDropZone.classList.remove('border-[#111111]', 'bg-[#FACC15]/20');
+        if (e.dataTransfer && e.dataTransfer.files.length) addUploadFiles(e.dataTransfer.files);
+      });
+
+      upBtnAttach.addEventListener('click', () => {
+        if (queuedFiles.length === 0) return;
+        const first = queuedFiles[0];
+        setChatAttachment({ type: first.isScreenshot ? 'screenshot' : 'file', icon: first.icon, name: queuedFiles.length > 1 ? `${first.name} (+${queuedFiles.length - 1})` : first.name, meta: first.meta });
+        queuedFiles = [];
+        renderUploadQueue();
+        switchView('chat');
+        showToast('Attached to chat');
+      });
+
+      document.getElementById('up-btn-cancel').addEventListener('click', () => switchView('chat'));
+      renderUploadQueue();
+
+      // =========================================================
+      // HISTORY VIEW LOGIC
+      // =========================================================
+      const histSearchInput = document.getElementById('hist-search-input');
+      const histList = document.getElementById('hist-list');
+      const histTotal = document.getElementById('hist-total');
+      let histFilter = 'all';
+
+      function renderHistory() {
+        const q = histSearchInput.value.trim().toLowerCase();
+        const filtered = sessions.filter(s => {
+          const mf = histFilter === 'all' || s.kind === histFilter;
+          const mq = !q || s.title.toLowerCase().includes(q) || s.preview.toLowerCase().includes(q);
+          return mf && mq;
+        });
+
+        histTotal.textContent = `${filtered.length} saved chat${filtered.length === 1 ? '' : 's'}`;
+
+        if (filtered.length === 0) {
+          histList.innerHTML = `
+            <div class="flex-1 flex flex-col items-center justify-center text-center py-12 px-4">
+              <div class="w-10 h-10 rounded-xl bg-[#F7F7F5] border border-[#E4E4E7] flex items-center justify-center text-[#71717A] mb-2">
+                <span class="material-symbols-outlined text-[20px]">history</span>
+              </div>
+              <div class="text-[13px] font-semibold text-[#111111]">${sessions.length === 0 ? 'No saved chats yet' : 'No matching chats'}</div>
+              <div class="text-[11.5px] text-[#71717A] mt-0.5">${sessions.length === 0 ? 'Your conversations will appear here.' : 'Try a different keyword or filter.'}</div>
+            </div>
+          `;
+          return;
+        }
+
+        histList.innerHTML = filtered.map(item => `
+          <div data-hist-open="${item.id}" class="group flex items-center justify-between gap-2.5 p-2.5 rounded-xl bg-[#F7F7F5] border border-[#E4E4E7] hover:border-[#111111] hover:bg-[#FACC15]/15 cursor-pointer transition-colors">
+            <div class="flex items-start gap-2.5 min-w-0">
+              <span class="w-7 h-7 rounded-lg ${item.kind === 'voice' ? 'bg-[#FACC15] text-[#111111]' : 'bg-[#FFFFFF] border border-[#E4E4E7] text-[#111111]'} flex items-center justify-center shrink-0 mt-0.5">
+                <span class="material-symbols-outlined text-[15px]">${item.icon}</span>
+              </span>
+              <div class="min-w-0">
+                <div class="text-[12.5px] font-semibold text-[#111111] truncate">${escapeHtml(item.title)}</div>
+                <div class="text-[11px] text-[#52525B] truncate mt-0.5">${escapeHtml(item.preview)}</div>
+              </div>
+            </div>
+            <div class="flex flex-col items-end gap-1 shrink-0">
+              <span class="text-[10px] text-[#71717A] tabular-nums">${item.time}</span>
+              <button type="button" data-hist-del="${item.id}" class="opacity-0 group-hover:opacity-100 w-5 h-5 rounded-md text-[#71717A] hover:text-[#DC2626] hover:bg-[#FFFFFF] flex items-center justify-center transition-opacity">
+                <span class="material-symbols-outlined text-[14px]">delete</span>
+              </button>
+            </div>
+          </div>
+        `).join('');
+
+        histList.querySelectorAll('[data-hist-open]').forEach(card => {
+          card.addEventListener('click', (e) => {
+            if (e.target.closest('[data-hist-del]')) return;
+            switchView('chat');
+          });
+        });
+
+        histList.querySelectorAll('[data-hist-del]').forEach(btn => {
+          btn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            const id = Number(btn.getAttribute('data-hist-del'));
+            sessions = sessions.filter(s => s.id !== id);
+            renderHistory();
+            showToast('Chat deleted');
+          });
+        });
+      }
+
+      document.querySelectorAll('.hist-filter').forEach(chip => {
+        chip.addEventListener('click', () => {
+          histFilter = chip.getAttribute('data-filter');
+          document.querySelectorAll('.hist-filter').forEach(c => {
+            c.className = 'hist-filter px-2.5 py-1 rounded-lg bg-[#F7F7F5] text-[#52525B] hover:text-[#111111] text-[11px] font-semibold transition-colors';
+          });
+          chip.className = 'hist-filter px-2.5 py-1 rounded-lg bg-[#111111] text-[#FACC15] text-[11px] font-semibold transition-colors';
+          renderHistory();
+        });
+      });
+
+      histSearchInput.addEventListener('input', renderHistory);
+      document.getElementById('hist-btn-new').addEventListener('click', resetChat);
+      renderHistory();
+
+      // =========================================================
+      // SETTINGS VIEW LOGIC
+      // =========================================================
+      const setBtnHotkey = document.getElementById('set-btn-hotkey');
+      const hotkeys = ['Alt + Space', 'Ctrl + Shift + A', 'Win + Alt + I'];
+      let hkIdx = 0;
+
+      document.querySelectorAll('.set-toggle').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const next = btn.getAttribute('aria-checked') !== 'true';
+          btn.setAttribute('aria-checked', String(next));
+          const knob = btn.querySelector('span');
+          if (next) {
+            btn.classList.remove('bg-[#D4D4D8]', 'justify-start');
+            btn.classList.add('bg-[#111111]', 'justify-end');
+            knob.classList.replace('bg-[#FFFFFF]', 'bg-[#FACC15]');
+          } else {
+            btn.classList.remove('bg-[#111111]', 'justify-end');
+            btn.classList.add('bg-[#D4D4D8]', 'justify-start');
+            knob.classList.replace('bg-[#FACC15]', 'bg-[#FFFFFF]');
+          }
+        });
+      });
+
+      setBtnHotkey.addEventListener('click', () => {
+        hkIdx = (hkIdx + 1) % hotkeys.length;
+        setBtnHotkey.textContent = hotkeys[hkIdx];
+        showToast(`Hotkey set to ${hotkeys[hkIdx]}`);
+      });
+
+      document.getElementById('set-btn-clear').addEventListener('click', () => {
+        sessions = [];
+        renderHistory();
+        showToast('Local chat history cleared');
+      });
+
+      document.getElementById('set-btn-save').addEventListener('click', () => showToast('Settings saved'));
+    })();
+  </script>
+</body>
+<footer style="color: rgb(126, 126, 226);">world changer Technologies</footer>
+</html>

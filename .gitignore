@@ -1,0 +1,13 @@
+# Secrets
+.env
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+
+# History / local data
+ghost_history.json
+
+# Editor
+.vscode/
